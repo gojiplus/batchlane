@@ -31,7 +31,7 @@ dependencies = [
 [project.optional-dependencies]
 # The gateway is optional: a notebook user never runs it, and a library has no
 # business pulling a web server into every install.
-serve = ["fastapi>=0.115", "uvicorn>=0.30", "python-multipart>=0.0.9"]
+serve = ["fastapi>=0.115", "uvicorn>=0.57.0", "python-multipart>=0.0.9"]
 
 [project.urls]
 Homepage = "https://github.com/gojiplus/batchlane"
@@ -62,7 +62,7 @@ dev = [
     "pyright>=1.1.390",
     # py-canon CI runs this; keep it local so lint failures surface here first.
     "pydoclint>=0.9",
-    "uvicorn>=0.30",
+    "uvicorn>=0.57.0",
 ]
 test = ["pytest>=8", "pytest-cov>=5", "respx>=0.21", "fastapi>=0.115", "httpx>=0.28.0", "python-multipart>=0.0.9", "openai>=1.50"]
 docs = ["sphinx>=8", "furo", "myst-parser", "sphinx-copybutton", "py-canon @ git+https://github.com/gojiplus/py-canon@v1"]
