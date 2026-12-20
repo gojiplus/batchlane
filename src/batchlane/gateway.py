@@ -308,12 +308,13 @@ def build_app(storage: Path | None = None, api_key: str | None = None) -> Any:
         }
 
     @app.get("/v1/files/{file_id}/content", response_class=PlainTextResponse)
-    def content(file_id: str) -> str:
+    def content(file_id: str) -> PlainTextResponse:
         # An output id carries the job, so results are fetched from the
         # providers rather than read back off disk.
         if file_id.startswith(OUTPUT_PREFIX):
-            return _collect(file_id)
-        return _stored(file_id).read_text()
+            return PlainTextResponse(_collect(file_id))
+        # Stored bytes go back as uploaded; decoding them could fail.
+        return PlainTextResponse(_stored(file_id).read_bytes())
 
     @app.post("/v1/batches")
     def create(payload: dict[str, Any]) -> dict[str, Any]:
@@ -455,16 +456,21 @@ def _submit(
             raise BatchlaneError("Every request URL must match the batch endpoint.")
         if record.get("method") != "POST":
             raise BatchlaneError("Every request method must be POST.")
-        body = record.get("body") or {}
+        body = record.get("body")
         if not isinstance(body, dict):
             raise BatchlaneError(
                 f"Line {line_number} of the input file has a body that is not a "
                 "JSON object."
             )
+        model = body.get("model")
+        if not isinstance(model, str) or not model:
+            raise BatchlaneError(
+                f"Line {line_number} of the input file has no model name in its body."
+            )
         lines.append(
             BatchLine(
                 custom_id=record.get("custom_id", f"row-{len(lines)}"),
-                model=body.get("model", ""),
+                model=model,
                 messages=body.get("messages") or [],
                 input=body.get("input"),
                 params={

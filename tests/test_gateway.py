@@ -485,6 +485,44 @@ async def test_invalid_batch_rows_are_rejected_before_provider_io(
             "Line 1 of the input file has a body that is not a JSON object",
         ),
         (b"1" * 5000 + b"\n", "Line 1 of the input file is not valid JSON"),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", "body": []}\n',
+            "Line 1 of the input file has a body that is not a JSON object",
+        ),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", "body": false}\n',
+            "Line 1 of the input file has a body that is not a JSON object",
+        ),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", "body": 0}\n',
+            "Line 1 of the input file has a body that is not a JSON object",
+        ),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", "body": null}\n',
+            "Line 1 of the input file has a body that is not a JSON object",
+        ),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", "body": ""}\n',
+            "Line 1 of the input file has a body that is not a JSON object",
+        ),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions"}\n',
+            "Line 1 of the input file has a body that is not a JSON object",
+        ),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", "body": {}}\n',
+            "Line 1 of the input file has no model name in its body",
+        ),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", '
+            b'"body": {"model": [1]}}\n',
+            "Line 1 of the input file has no model name in its body",
+        ),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", '
+            b'"body": {"model": ""}}\n',
+            "Line 1 of the input file has no model name in its body",
+        ),
     ],
 )
 async def test_a_malformed_input_file_is_a_400_naming_the_line(app, content, message):
@@ -526,3 +564,17 @@ async def test_router_and_validation_errors_use_the_openai_envelope(
     assert response.status_code == status
     assert set(response.json()) == {"error"}
     assert response.json()["error"]["message"]
+
+
+@pytest.mark.anyio
+async def test_an_uploaded_file_downloads_byte_for_byte(app):
+    content = b"\xff not utf-8\n"
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://gateway.invalid"
+    ) as http:
+        uploaded = await http.post(
+            "/v1/files", files={"file": ("in.jsonl", content)}, data={}
+        )
+        downloaded = await http.get(f"/v1/files/{uploaded.json()['id']}/content")
+    assert downloaded.status_code == 200
+    assert downloaded.content == content
