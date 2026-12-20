@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
+### Changed
+
+- Requires Python 3.13 or later; 0.2.0 supported 3.11. Python 3.11 and 3.12
+  users should stay on 0.2.0.
+- Raises dependency floors: litellm 1.99.0 and httpx 0.28.0, and uvicorn
+  0.57.0 for the `serve` extra.
+- PyPI metadata describes the package by its task and links the
+  documentation and changelog. The author entry no longer lists an email
+  address.
+
+### Fixed
+
 - Isolate cost arithmetic tests from tokenizer downloads and Windows symlink privileges; run CI on Windows and Linux.
 - Support LiteLLM 1.103.2's required logging timestamp when decoding batch responses.
 - The gateway's HTTP errors, including the router's 404 and 405 and request
