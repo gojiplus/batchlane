@@ -34,6 +34,9 @@ def resolve(model: str) -> tuple[str, str, str | None]:
     Returns:
         A ``(provider, bare_model, api_base)`` triple. ``api_base`` is the
         provider's synchronous default and may be None.
+
+    Raises:
+        BatchlaneError: If LiteLLM cannot tell which provider serves the model.
     """
     from litellm import get_llm_provider
     from litellm.exceptions import BadRequestError
