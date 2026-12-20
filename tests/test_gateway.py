@@ -523,6 +523,21 @@ async def test_invalid_batch_rows_are_rejected_before_provider_io(
             b'"body": {"model": ""}}\n',
             "Line 1 of the input file has no model name in its body",
         ),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", '
+            b'"body": {"model": "   "}}\n',
+            "Line 1 of the input file has no model name in its body",
+        ),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", '
+            b'"body": {"model": "no-such-model"}}\n',
+            "No provider is known for model 'no-such-model'",
+        ),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", '
+            b'"body": {"model": "unknown-provider/x"}}\n',
+            "No provider is known for model 'unknown-provider/x'",
+        ),
     ],
 )
 async def test_a_malformed_input_file_is_a_400_naming_the_line(app, content, message):
@@ -578,3 +593,4 @@ async def test_an_uploaded_file_downloads_byte_for_byte(app):
         downloaded = await http.get(f"/v1/files/{uploaded.json()['id']}/content")
     assert downloaded.status_code == 200
     assert downloaded.content == content
+    assert downloaded.headers["content-type"] == "application/octet-stream"

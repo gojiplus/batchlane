@@ -216,7 +216,7 @@ def build_app(storage: Path | None = None, api_key: str | None = None) -> Any:
             UploadFile,
         )
         from fastapi.exceptions import RequestValidationError
-        from fastapi.responses import JSONResponse, PlainTextResponse
+        from fastapi.responses import JSONResponse, PlainTextResponse, Response
         from starlette.exceptions import HTTPException as StarletteHTTPException
     except ImportError as exc:  # pragma: no cover - exercised by install shape
         raise BatchlaneError(
@@ -307,14 +307,16 @@ def build_app(storage: Path | None = None, api_key: str | None = None) -> Any:
             "purpose": purpose,
         }
 
-    @app.get("/v1/files/{file_id}/content", response_class=PlainTextResponse)
-    def content(file_id: str) -> PlainTextResponse:
+    @app.get("/v1/files/{file_id}/content")
+    def content(file_id: str) -> Response:
         # An output id carries the job, so results are fetched from the
         # providers rather than read back off disk.
         if file_id.startswith(OUTPUT_PREFIX):
             return PlainTextResponse(_collect(file_id))
-        # Stored bytes go back as uploaded; decoding them could fail.
-        return PlainTextResponse(_stored(file_id).read_bytes())
+        # Uploads go back byte for byte, without claiming an encoding.
+        return Response(
+            _stored(file_id).read_bytes(), media_type="application/octet-stream"
+        )
 
     @app.post("/v1/batches")
     def create(payload: dict[str, Any]) -> dict[str, Any]:
@@ -463,7 +465,7 @@ def _submit(
                 "JSON object."
             )
         model = body.get("model")
-        if not isinstance(model, str) or not model:
+        if not isinstance(model, str) or not model.strip():
             raise BatchlaneError(
                 f"Line {line_number} of the input file has no model name in its body."
             )

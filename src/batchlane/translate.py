@@ -36,8 +36,15 @@ def resolve(model: str) -> tuple[str, str, str | None]:
         provider's synchronous default and may be None.
     """
     from litellm import get_llm_provider
+    from litellm.exceptions import BadRequestError
 
-    bare, provider, _key, api_base = get_llm_provider(model=model)
+    try:
+        bare, provider, _key, api_base = get_llm_provider(model=model)
+    except BadRequestError as exc:
+        raise BatchlaneError(
+            f"No provider is known for model {model!r}. Prefix the model with "
+            "its provider, as in 'groq/llama-3.3-70b'."
+        ) from exc
     return provider, bare, api_base
 
 

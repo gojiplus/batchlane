@@ -11,8 +11,11 @@
 - A batch whose input file is not UTF-8, or has a line that is not a JSON
   object, a request body that is missing or not an object, or a body without
   a model name, is a 400 naming the problem instead of a 500.
-- Downloading an uploaded file returns its bytes as uploaded; a file that
-  was not UTF-8 used to be a 500.
+- Downloading an uploaded file returns its bytes as uploaded, as
+  `application/octet-stream`; a file that was not UTF-8 used to be a 500.
+- A model name no provider is known for (such as `no-such-model`) raises
+  `BatchlaneError` naming the model, instead of LiteLLM's `BadRequestError`;
+  the gateway returns it as a 400.
 
 ## [0.2.0] - 2026-09-07
 
