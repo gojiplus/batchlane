@@ -215,7 +215,9 @@ def build_app(storage: Path | None = None, api_key: str | None = None) -> Any:
             HTTPException,
             UploadFile,
         )
+        from fastapi.exceptions import RequestValidationError
         from fastapi.responses import JSONResponse, PlainTextResponse
+        from starlette.exceptions import HTTPException as StarletteHTTPException
     except ImportError as exc:  # pragma: no cover - exercised by install shape
         raise BatchlaneError(
             "The gateway needs the optional server extras. Install with "
@@ -251,13 +253,15 @@ def build_app(storage: Path | None = None, api_key: str | None = None) -> Any:
         dependencies=[Depends(guard)],
     )
 
-    @app.exception_handler(HTTPException)
-    async def api_error(_request: Any, exc: HTTPException) -> JSONResponse:
+    # Starlette's HTTPException is the base class FastAPI's subclasses, so this
+    # also covers the router's own 404 and 405 responses.
+    @app.exception_handler(StarletteHTTPException)
+    async def api_error(_request: Any, exc: StarletteHTTPException) -> JSONResponse:
         """Return gateway errors in the envelope the OpenAI SDK reads.
 
         Args:
             _request: The failed request.
-            exc: The gateway's HTTP error.
+            exc: The gateway's or the router's HTTP error.
 
         Returns:
             An error response preserving its status and headers.
@@ -267,6 +271,25 @@ def build_app(storage: Path | None = None, api_key: str | None = None) -> Any:
             content={"error": {"message": str(exc.detail)}},
             headers=exc.headers,
         )
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(
+        _request: Any, exc: RequestValidationError
+    ) -> JSONResponse:
+        """Return request validation failures in the same envelope.
+
+        Args:
+            _request: The failed request.
+            exc: FastAPI's validation error.
+
+        Returns:
+            A 422 response naming each invalid field.
+        """
+        message = "; ".join(
+            f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
+            for error in exc.errors()
+        )
+        return JSONResponse(status_code=422, content={"error": {"message": message}})
 
     @app.post("/v1/files")
     def upload(
@@ -406,10 +429,19 @@ def _submit(
         raise BatchlaneError(f"Unsupported batch endpoint: {endpoint_path}")
     endpoint = endpoints[endpoint_path]
     lines = []
-    for raw in path.read_text().splitlines():
+    for line_number, raw in enumerate(path.read_text().splitlines(), start=1):
         if not raw.strip():
             continue
-        record = json.loads(raw)
+        try:
+            record = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise BatchlaneError(
+                f"Line {line_number} of the input file is not valid JSON: {exc.msg}."
+            ) from exc
+        if not isinstance(record, dict):
+            raise BatchlaneError(
+                f"Line {line_number} of the input file is not a JSON object."
+            )
         if record.get("url") != endpoint_path:
             raise BatchlaneError("Every request URL must match the batch endpoint.")
         if record.get("method") != "POST":

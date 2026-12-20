@@ -471,3 +471,52 @@ async def test_invalid_batch_rows_are_rejected_before_provider_io(
             input_file_id=stored.id, endpoint=endpoint, completion_window="24h"
         )
     assert upload.call_count == create.call_count == 0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        (b"bad json\n", "Line 1 of the input file is not valid JSON"),
+        (b'\n["a list"]\n', "Line 2 of the input file is not a JSON object"),
+    ],
+)
+async def test_a_malformed_input_file_is_a_400_naming_the_line(app, content, message):
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://gateway.invalid"
+    ) as http:
+        uploaded = await http.post(
+            "/v1/files", files={"file": ("in.jsonl", content)}, data={}
+        )
+        created = await http.post(
+            "/v1/batches",
+            json={
+                "input_file_id": uploaded.json()["id"],
+                "endpoint": "/v1/chat/completions",
+                "completion_window": "24h",
+            },
+        )
+    assert created.status_code == 400
+    assert created.json()["error"]["message"].startswith(message)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("method", "path", "kwargs", "status"),
+    [
+        ("GET", "/v1/missing", {}, 404),
+        ("DELETE", "/v1/batches", {}, 405),
+        ("POST", "/v1/files", {}, 422),
+        ("POST", "/v1/batches", {"json": []}, 422),
+    ],
+)
+async def test_router_and_validation_errors_use_the_openai_envelope(
+    app, method, path, kwargs, status
+):
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://gateway.invalid"
+    ) as http:
+        response = await http.request(method, path, **kwargs)
+    assert response.status_code == status
+    assert set(response.json()) == {"error"}
+    assert response.json()["error"]["message"]
