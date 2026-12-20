@@ -479,6 +479,12 @@ async def test_invalid_batch_rows_are_rejected_before_provider_io(
     [
         (b"bad json\n", "Line 1 of the input file is not valid JSON"),
         (b'\n["a list"]\n', "Line 2 of the input file is not a JSON object"),
+        (b"\xff\n", "The input file is not UTF-8 text"),
+        (
+            b'{"method": "POST", "url": "/v1/chat/completions", "body": [1]}\n',
+            "Line 1 of the input file has a body that is not a JSON object",
+        ),
+        (b"1" * 5000 + b"\n", "Line 1 of the input file is not valid JSON"),
     ],
 )
 async def test_a_malformed_input_file_is_a_400_naming_the_line(app, content, message):

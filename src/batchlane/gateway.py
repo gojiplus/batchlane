@@ -429,7 +429,11 @@ def _submit(
         raise BatchlaneError(f"Unsupported batch endpoint: {endpoint_path}")
     endpoint = endpoints[endpoint_path]
     lines = []
-    for line_number, raw in enumerate(path.read_text().splitlines(), start=1):
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise BatchlaneError("The input file is not UTF-8 text.") from exc
+    for line_number, raw in enumerate(text.splitlines(), start=1):
         if not raw.strip():
             continue
         try:
@@ -437,6 +441,11 @@ def _submit(
         except json.JSONDecodeError as exc:
             raise BatchlaneError(
                 f"Line {line_number} of the input file is not valid JSON: {exc.msg}."
+            ) from exc
+        except ValueError as exc:
+            # json raises a bare ValueError past Python's integer-digit limit.
+            raise BatchlaneError(
+                f"Line {line_number} of the input file is not valid JSON: {exc}."
             ) from exc
         if not isinstance(record, dict):
             raise BatchlaneError(
@@ -447,6 +456,11 @@ def _submit(
         if record.get("method") != "POST":
             raise BatchlaneError("Every request method must be POST.")
         body = record.get("body") or {}
+        if not isinstance(body, dict):
+            raise BatchlaneError(
+                f"Line {line_number} of the input file has a body that is not a "
+                "JSON object."
+            )
         lines.append(
             BatchLine(
                 custom_id=record.get("custom_id", f"row-{len(lines)}"),

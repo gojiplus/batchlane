@@ -4,12 +4,13 @@
 
 - Isolate cost arithmetic tests from tokenizer downloads and Windows symlink privileges; run CI on Windows and Linux.
 - Support LiteLLM 1.103.2's required logging timestamp when decoding batch responses.
-- Every gateway error, including the router's 404 and 405 and request
-  validation's 422, comes back in the OpenAI error envelope
+- The gateway's HTTP errors, including the router's 404 and 405 and request
+  validation's 422, come back in the OpenAI error envelope
   (`{"error": {"message": ...}}`), so the OpenAI SDK's `exc.body` carries
   the message.
-- A batch whose input file has a line that is not a JSON object is a 400
-  naming the line, instead of a 500.
+- A batch whose input file is not UTF-8, or has a line that is not a JSON
+  object or a request body that is not one, is a 400 naming the problem
+  instead of a 500.
 
 ## [0.2.0] - 2026-09-07
 
