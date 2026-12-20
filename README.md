@@ -1,4 +1,6 @@
+<!-- py-canon:title:start -->
 # batchlane: one interface for asynchronous LLM batches
+<!-- py-canon:title:end -->
 
 Submit asynchronous LLM batch jobs through one interface.
 
