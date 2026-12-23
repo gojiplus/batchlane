@@ -43,6 +43,7 @@ from .runner import (
     run,
     submit_all,
     wait,
+    wait_async,
 )
 
 if TYPE_CHECKING:
@@ -78,6 +79,7 @@ __all__ = [
     "submit_all",
     "supported_providers",
     "wait",
+    "wait_async",
 ]
 
 from importlib.metadata import PackageNotFoundError, version

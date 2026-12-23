@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- `await batchlane.wait_async(handle)` polls an existing batch without
+  blocking the asyncio event loop. Timing out or canceling the wait leaves
+  the remote job intact.
+
 ## [0.3.0] - 2026-12-19
 
 ### Changed

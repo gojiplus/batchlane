@@ -13,6 +13,7 @@ rather than merely save typing.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
@@ -274,6 +275,10 @@ def plan(
     )
 
 
+def _next_poll_interval(interval: float) -> float:
+    return min(interval * _BACKOFF_FACTOR, _BACKOFF_CAP_SECONDS)
+
+
 def wait(
     handle: BatchHandle,
     *,
@@ -319,7 +324,54 @@ def wait(
             else min(interval, max(0, deadline - time.monotonic()))
         )
         time.sleep(delay)
-        interval = min(interval * _BACKOFF_FACTOR, _BACKOFF_CAP_SECONDS)
+        interval = _next_poll_interval(interval)
+
+
+async def wait_async(
+    handle: BatchHandle,
+    *,
+    poll_interval: float = DEFAULT_POLL_SECONDS,
+    timeout: float | None = None,
+    api_key: str | None = None,
+) -> JobStatus:
+    """Wait for an existing job without blocking the asyncio event loop.
+
+    Cancellation stops polling. A status request already running in a worker
+    thread may finish. The provider keeps the job unless you call
+    :func:`~batchlane.cancel` explicitly.
+
+    Args:
+        handle: The receipt from :func:`~batchlane.submit`.
+        poll_interval: Seconds before the first re-poll. Later intervals
+            double up to fifteen minutes, as in :func:`wait`.
+        timeout: Seconds to wait, including status requests, or None for no limit.
+        api_key: Credential, or None to read it from the environment.
+
+    Returns:
+        The terminal status, including failed, cancelled, or expired jobs.
+
+    Raises:
+        TimeoutError: If the deadline passes before a terminal status arrives.
+    """
+    from . import status as _status
+
+    deadline = asyncio.timeout(timeout)
+    try:
+        async with deadline:
+            interval = poll_interval
+            while True:
+                current = await asyncio.to_thread(_status, handle, api_key=api_key)
+                if current.is_terminal:
+                    return current
+                await asyncio.sleep(interval)
+                interval = _next_poll_interval(interval)
+    except TimeoutError as error:
+        if not deadline.expired():
+            raise
+        raise TimeoutError(
+            f"Timed out after {timeout}s waiting for {handle.provider} batch "
+            f"{handle.job_id}. Resume polling with the same handle."
+        ) from error
 
 
 def _read_checkpoint(

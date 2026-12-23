@@ -180,6 +180,24 @@ bl.cancel(handle)
 bl.list_jobs("groq")
 ```
 
+### Wait in an asyncio application or notebook
+
+Once you have a handle, use `wait_async()` to let other tasks run while
+you wait. The deadline covers both status requests and time between polls.
+
+```python
+async def monitor(handle):
+    try:
+        return await bl.wait_async(handle, timeout=600)
+    except TimeoutError:
+        print(f"Wait timed out for {handle.job_id}. Keep the handle to resume.")
+```
+
+Call `await monitor(handle)` in a notebook. Canceling the task or reaching
+the deadline stops further polls. A status request already running in a
+worker thread can finish, and `asyncio.run()` waits for those threads at
+shutdown. You can resume polling with the same handle. Call `bl.cancel(handle)` to cancel the job itself.
+
 ## Your existing OpenAI batch code, pointed anywhere
 
 ```bash
