@@ -46,7 +46,7 @@ Changelog = "https://github.com/gojiplus/batchlane/blob/main/CHANGELOG.md"
 batchlane = "batchlane.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.5,<0.14"]
+requires = ["uv_build>=0.13.15,<0.15"]
 build-backend = "uv_build"
 
 [tool.uv]
