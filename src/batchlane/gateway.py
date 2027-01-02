@@ -29,16 +29,14 @@ import json
 import re
 import secrets
 import zlib
+from collections.abc import Sequence  # noqa: TC003
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import Annotated, Any
 
 from .errors import BatchlaneError
 from .handle import BatchHandle
 from .registry import adapter_for_model, get_adapter, resolve_api_key
 from .runner import plan
-
-if TYPE_CHECKING:
-    from collections.abc import Sequence
 
 __all__ = ["build_app", "decode_batch_id", "encode_batch_id"]
 
