@@ -8,6 +8,7 @@ false and should not be made.
 """
 
 import json
+from typing import get_type_hints
 
 import httpx
 import pytest
@@ -594,3 +595,7 @@ async def test_an_uploaded_file_downloads_byte_for_byte(app):
     assert downloaded.status_code == 200
     assert downloaded.content == content
     assert downloaded.headers["content-type"] == "application/octet-stream"
+
+
+def test_encode_batch_id_annotations_resolve():
+    assert "handles" in get_type_hints(encode_batch_id)

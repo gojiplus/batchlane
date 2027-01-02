@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-02
+
+- Require Python 3.14 or later. Python 3.13 users can stay on 0.3.0.
+- The `serve` extra requires FastAPI 0.119.1 or later for Python 3.14 support.
+
 ## [0.3.0] - 2026-12-19
 
 ### Changed
